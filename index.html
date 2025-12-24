@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FORMÉ | Professional Skin & Hair Science</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --navy: #1a2c4e;
+            --emerald: #2a4d36;
+            --gold: #c5a059;
+            --cream: #f9f7f2;
+            --white: #ffffff;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Montserrat', sans-serif; background-color: var(--cream); color: var(--navy); overflow-x: hidden; }
+
+        /* --- NAVIGATION --- */
+        nav {
+            background: var(--white);
+            padding: 10px 5%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0; z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .logo img { height: 50px; cursor: pointer; }
+        .nav-links { display: flex; gap: 25px; }
+        .nav-links a { text-decoration: none; color: var(--navy); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .nav-actions { display: flex; align-items: center; gap: 15px; }
+        .search-box { border-bottom: 1px solid var(--navy); display: flex; align-items: center; }
+        .search-box input { border: none; outline: none; background: transparent; padding: 5px; width: 100px; }
+
+        /* --- PAGE LAYOUT --- */
+        .page-section { display: none; min-height: 80vh; padding: 40px 5%; }
+        .page-section.active { display: block; animation: fadeIn 0.5s ease forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- HERO --- */
+        .hero {
+            height: 70vh;
+            background: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.2)), url('images/hero-banner.jpg');
+            background-size: cover; background-position: center;
+            display: flex; align-items: center; justify-content: center;
+            color: white; text-align: center; margin: -40px -5% 40px -5%;
+        }
+        .hero h1 { font-family: 'Playfair Display', serif; font-size: 4rem; letter-spacing: 4px; }
+
+        /* --- PRODUCTS --- */
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 30px; }
+        .product-card { background: white; border: 1px solid #eee; transition: 0.3s; text-align: center; padding-bottom: 20px; }
+        .product-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+        .product-card img { width: 100%; height: 300px; object-fit: cover; }
+        .p-price { color: var(--emerald); font-weight: bold; margin: 10px 0; font-size: 1.2rem; }
+
+        .btn { padding: 12px 20px; border: 1px solid var(--navy); cursor: pointer; font-weight: bold; text-transform: uppercase; font-size: 11px; transition: 0.3s; }
+        .btn-navy { background: var(--navy); color: white; }
+        .btn-gold { background: var(--gold); color: white; border: none; }
+        .btn-outline { background: transparent; color: var(--navy); }
+
+        /* --- CART SIDEBAR --- */
+        #cart-sidebar {
+            position: fixed; right: -400px; top: 0; width: 350px; height: 100%;
+            background: white; z-index: 2000; transition: 0.4s; padding: 30px;
+            box-shadow: -5px 0 15px rgba(0,0,0,0.1);
+        }
+        #cart-sidebar.open { right: 0; }
+
+        footer { background: var(--navy); color: white; padding: 60px 5%; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div class="logo"><img src="images/logo.jpg" onclick="showPage('home')"></div>
+        <div class="nav-links">
+            <a href="#" onclick="showPage('home')">Home</a>
+            <a href="#" onclick="showPage('shop')">Shop</a>
+            <a href="#" onclick="showPage('science')">Our Science</a>
+        </div>
+        <div class="nav-actions">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search..." onkeyup="handleSearch()">
+                <span>🔍</span>
+            </div>
+            <div style="cursor:pointer" onclick="toggleCart(true)">👜 <span id="cart-count">0</span></div>
+        </div>
+    </nav>
+
+    <section id="home" class="page-section active">
+        <header class="hero">
+            <div class="hero-content">
+                <h1>FORMÉ</h1>
+                <p>Advanced Clinical Skincare</p>
+                <button class="btn btn-gold" onclick="showPage('shop')">View Collection</button>
+            </div>
+        </header>
+        <h2 style="text-align:center; font-family:'Playfair Display'; margin-bottom:30px;">Featured Products</h2>
+        <div class="product-grid" id="featured-grid"></div>
+    </section>
+
+    <section id="shop" class="page-section">
+        <h2 style="text-align:center; font-family:'Playfair Display'; margin-bottom:20px;">The Laboratory</h2>
+        <div style="text-align:center; margin-bottom:40px;">
+            <button class="btn btn-outline" onclick="filterCat('all')">All</button>
+            <button class="btn btn-outline" onclick="filterCat('Face')">Face</button>
+            <button class="btn btn-outline" onclick="filterCat('Hair')">Hair</button>
+        </div>
+        <div class="product-grid" id="main-shop-grid"></div>
+    </section>
+
+    <section id="science" class="page-section">
+        <div style="max-width:800px; margin:0 auto; text-align:center;">
+            <h2 style="font-family:'Playfair Display'; font-size:3rem;">Science That Cares</h2>
+            <p style="margin:20px 0;">Our products are pH balanced and dermatologically tested.</p>
+            <img src="images/product-group.jpg" style="width:100%; border-radius:10px;">
+        </div>
+    </section>
+
+    <section id="checkout-page" class="page-section">
+        <div style="max-width:1000px; margin:0 auto; display:grid; grid-template-columns: 1fr 1fr; gap:40px;">
+            <div style="background:white; padding:30px; border:1px solid #eee;">
+                <h3>1. Account & Delivery</h3>
+                <button id="google-btn" class="btn btn-outline" style="width:100%; margin:20px 0;" onclick="loginWithGoogle()">Sign in with Google</button>
+                <div id="user-info" style="display:none; margin-bottom:20px; font-weight:bold; color:var(--emerald);"></div>
+                
+                <div id="delivery-form" style="opacity:0.5; pointer-events:none;">
+                    <input type="text" id="cust-phone" placeholder="Phone Number" style="width:100%; padding:10px; margin-bottom:10px;">
+                    <textarea id="cust-address" placeholder="Shipping Address" style="width:100%; padding:10px; height:80px;"></textarea>
+                    <button class="btn btn-navy" style="width:100%" onclick="saveDetails()">Lock Address</button>
+                </div>
+            </div>
+
+            <div style="background:var(--cream); padding:30px;">
+                <h3>2. Payment</h3>
+                <div id="checkout-summary" style="margin:20px 0;"></div>
+                <div style="margin:15px 0;">
+                    <input type="text" id="discount-code" placeholder="Code: FORME10" style="padding:10px; width:60%;">
+                    <button class="btn btn-gold" onclick="applyDiscount()">Apply</button>
+                </div>
+                <h4 style="font-size:1.5rem;">Total: ₹<span id="final-total">0</span></h4>
+                
+                <div id="payment-area" style="display:none; margin-top:30px; text-align:center;">
+                    <p>Scan to Pay via UPI</p>
+                    <div id="qrcode" style="display:flex; justify-content:center; margin:15px 0;"></div>
+                    <p style="font-weight:bold;">UPI: forme@okaxis</p>
+                    <button class="btn btn-navy" style="width:100%; margin-top:20px;" onclick="finalizeOrder()">Paid? Confirm on WhatsApp</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="cart-sidebar">
+        <h3 style="display:flex; justify-content:space-between;">Your Bag <span onclick="toggleCart(false)" style="cursor:pointer;">✕</span></h3>
+        <div id="cart-items" style="margin-top:20px; max-height:60vh; overflow-y:auto;"></div>
+        <div style="border-top:1px solid #eee; padding-top:20px; margin-top:20px;">
+            <h4>Total: ₹<span id="cart-total-price">0</span></h4>
+            <button class="btn btn-navy" style="width:100%; margin-top:15px;" onclick="startCheckout()">Proceed to Checkout</button>
+        </div>
+    </div>
+
+    <footer><p>© 2025 FORMÉ | Pure Clinical Care</p></footer>
+
+    <script>
+        // --- DATA & CONFIG ---
+        const YOUR_PHONE_NUMBER = "919876543210";
+        const YOUR_UPI_ID = "forme@okaxis";
+        
+        const products = [
+            { id: 1, name: "Hyaluronic Face Serum", cat: "Face", price: 1499, img: "images/serum-blue.jpg", featured: true },
+            { id: 2, name: "Gentle Face Wash", cat: "Face", price: 850, img: "images/face-wash.jpg", featured: true },
+            { id: 3, name: "Keratin Hair Serum", cat: "Hair", price: 1899, img: "images/product-group.jpg", featured: true },
+            { id: 4, name: "Vitamin C Night Cream", cat: "Face", price: 1200, img: "images/product-group.jpg", featured: false }
+        ];
+
+        // Replace with your Firebase Keys
+        const firebaseConfig = { apiKey: "YOUR_KEY", authDomain: "YOUR_DOMAIN", projectId: "YOUR_ID", appId: "YOUR_APP" };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+
+        let cart = [];
+        let discount = 0;
+
+        // --- CORE FUNCTIONS ---
+        function showPage(id) {
+            document.querySelectorAll('.page-section').forEach(p => p.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            window.scrollTo(0,0);
+        }
+
+        function toggleCart(show) { document.getElementById('cart-sidebar').classList.toggle('open', show); }
+
+        function renderGrid(data, containerId) {
+            document.getElementById(containerId).innerHTML = data.map(p => `
+                <div class="product-card">
+                    <img src="${p.img}">
+                    <h3>${p.name}</h3>
+                    <p class="p-price">₹${p.price}</p>
+                    <button class="btn btn-outline" onclick="addToCart(${p.id})">Add to Bag</button>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(id) {
+            cart.push(products.find(p => p.id === id));
+            updateCart();
+            toggleCart(true);
+        }
+
+        function updateCart() {
+            const total = cart.reduce((s, i) => s + i.price, 0);
+            document.getElementById('cart-count').innerText = cart.length;
+            document.getElementById('cart-total-price').innerText = total;
+            document.getElementById('cart-items').innerHTML = cart.map((i, idx) => `
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                    <span>${i.name}</span>
+                    <span onclick="cart.splice(${idx},1);updateCart();" style="color:red; cursor:pointer;">✕</span>
+                </div>
+            `).join('');
+        }
+
+        // --- CHECKOUT LOGIC ---
+        function startCheckout() { toggleCart(false); showPage('checkout-page'); updateCheckoutUI(); }
+
+        function updateCheckoutUI() {
+            const total = cart.reduce((s, i) => s + i.price, 0);
+            const final = total - discount;
+            document.getElementById('checkout-summary').innerHTML = cart.map(i => `<p>${i.name} - ₹${i.price}</p>`).join('');
+            document.getElementById('final-total').innerText = final;
+            if(document.getElementById('payment-area').style.display === "block") generateQR(final);
+        }
+
+        function applyDiscount() {
+            if(document.getElementById('discount-code').value === "FORME10") {
+                discount = cart.reduce((s, i) => s + i.price, 0) * 0.1;
+                alert("10% Discount Applied!");
+                updateCheckoutUI();
+            }
+        }
+
+        function loginWithGoogle() {
+            auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(res => {
+                document.getElementById('google-btn').style.display = "none";
+                document.getElementById('user-info').style.display = "block";
+                document.getElementById('user-info').innerText = "Signed in as: " + res.user.displayName;
+                document.getElementById('delivery-form').style.opacity = "1";
+                document.getElementById('delivery-form').style.pointerEvents = "auto";
+            });
+        }
+
+        function saveDetails() {
+            if(!document.getElementById('cust-phone').value) return alert("Enter Phone");
+            document.getElementById('payment-area').style.display = "block";
+            updateCheckoutUI();
+        }
+
+        function generateQR(amt) {
+            const qrBox = document.getElementById('qrcode');
+            qrBox.innerHTML = "";
+            new QRCode(qrBox, { text: `upi://pay?pa=${YOUR_UPI_ID}&pn=Forme&am=${amt}&cu=INR`, width: 160, height: 160 });
+        }
+
+        async function finalizeOrder() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text("FORME INVOICE", 20, 20);
+            doc.text("Total Paid: INR " + document.getElementById('final-total').innerText, 20, 40);
+            doc.save("Forme_Invoice.pdf");
+
+            const msg = `Order Paid! Amount: ₹${document.getElementById('final-total').innerText}. Shipping to: ${document.getElementById('cust-address').value}`;
+            window.open(`https://wa.me/${YOUR_PHONE_NUMBER}?text=${encodeURIComponent(msg)}`);
+        }
+
+        // Init
+        renderGrid(products.filter(p => p.featured), 'featured-grid');
+        renderGrid(products, 'main-shop-grid');
+        function filterCat(c) { renderGrid(c === 'all' ? products : products.filter(p => p.cat === c), 'main-shop-grid'); }
+        function handleSearch() {
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            renderGrid(products.filter(p => p.name.toLowerCase().includes(q)), 'main-shop-grid');
+            showPage('shop');
+        }
+    </script>
+</body>
+</html>
